@@ -29,26 +29,25 @@ Some plugins may include additional folders, such as `modules/` or `icons/`. Che
 
 ## Installation
 
-Each plugin version is distributed through a dedicated GitHub Release. The release asset contains the complete plugin folder compressed as a `.zip` file.
+Plugins are distributed through bundle releases named by date (for example, **KOReader Plugins 2026.12.04**). Each bundle has one `.zip` asset per plugin, containing the complete plugin folder, and its notes list every plugin's version and what changed since the previous bundle. The latest bundle always has the current version of every plugin.
 
-For example, the release **Dictionary Preview v1.1.1** includes this asset:
+For example, a bundle includes this asset:
 
 ```text
-dictionarypreview.koplugin-v1.1.1.zip
+dictionarypreview.koplugin-v1.1.4.zip
 ```
 
 To install a plugin:
 
-1. Open the GitHub Releases page for this repository.
-2. Choose the release for the plugin and version you want to install.
-3. Download the `.zip` asset for that release.
-4. Extract the archive. It should contain the plugin folder, for example:
+1. Open the GitHub Releases page for this repository and choose the latest bundle.
+2. Download the `.zip` asset for the plugin you want.
+3. Extract the archive. It should contain the plugin folder, for example:
 
 ```text
 dictionarypreview.koplugin/
 ```
 
-5. Copy the extracted `.koplugin/` folder to KOReader's plugins directory.
+4. Copy the extracted `.koplugin/` folder to KOReader's plugins directory.
 
 Example:
 
@@ -56,8 +55,8 @@ Example:
 koreader/plugins/dictionarypreview.koplugin/
 ```
 
-6. Restart KOReader.
-7. Read the plugin-specific documentation to learn where to find it in the interface and how to configure it.
+5. Restart KOReader.
+6. Read the plugin-specific documentation to learn where to find it in the interface and how to configure it.
 
 The repository source can still be cloned for development, but release assets are the recommended installation method for regular use.
 
