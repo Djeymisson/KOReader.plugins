@@ -8,4 +8,5 @@ shipped or installed on a device.
 |---|---|
 | [`dictionaryexplorer/`](./dictionaryexplorer/README.md) | Tests, performance budgets and benchmarks for the Dictionary Explorer plugin, run inside a real KOReader without a window |
 | [`lookuppreview/`](./lookuppreview/README.md) | Tests for the Lookup Preview plugin, run inside a real KOReader without a window |
+| [`deploy.sh`](./deploy.sh) | Sends one plugin to a KOReader device over SSH (`tools/deploy.sh IP [plugin]`), with only the files it needs |
 | [`pageanchor/`](./pageanchor/README.md) | Behaviour simulation for the Page Anchor plugin, run with plain Lua and stand-ins for KOReader (no install needed) |
