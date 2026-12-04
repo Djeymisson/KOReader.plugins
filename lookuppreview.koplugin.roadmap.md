@@ -24,6 +24,7 @@ Versão atual: **v1.7.1**
 | v1.6.0 | Vocabulary Builder: nota junto ao carrossel e desfazer | ✅ |
 | v1.7.0 | D.5: reorganizar os menus de configuração | ✅ |
 | v1.7.1 | Ajustes nos nomes e na estrutura do menu | ✅ |
+| v1.7.2 | D.6: botão de expandir no header | ✅ |
 | v1.8.0 | 4.1: nota de estudo | ⬜ |
 | v1.9.0 | 4.4: preferências por livro | ⬜ |
 | v1.10.0 | 4.2: histórico de consultas | ⬜ |
@@ -287,6 +288,7 @@ Fora do plano original; ainda sem fase definida.
 | D.3 | ✅ | **Localização pt_BR/pt_PT** no padrão dos outros plugins do repositório (`lookuppreview_l10n.lua`, como `dictionaryexplorer_l10n.lua` e `pageanchor_l10n.lua`): uma tabela com os textos próprios do plugin (menus, ajuda, dicas dos botões, mensagens dos cards), usando o catálogo do KOReader para os termos nativos e para os outros idiomas. Hoje esses textos aparecem em inglês no KOReader em português, porque o catálogo do KOReader não os contém | ★★★★ | Médio | v1.4.2 (pedido do usuário) → feito na v1.5.0 |
 | D.4 | ✅ | **Seletor de cards no título.** Tirar o botão ☰ que fica ao lado do ✎ e abrir a lista de cards tocando no título do card, com um indicador visível de que o título é tocável (por exemplo, `Dictionary ▾`, no padrão do subtítulo que já abre listas). Isso libera espaço no header. A definir na implementação: no card Dictionary o título hoje é a palavra consultada, então o nome do card precisa de um lugar próprio (uma linha pequena acima da palavra, ou a palavra passa para o subtítulo); no modo de abas, onde as abas já fazem esse papel, o título talvez nem precise do indicador | ★★★ | Baixo–médio | v1.4.3 (pedido do usuário) → feito na v1.5.0 |
 | D.5 | ✅ | **Reorganizar os menus de configuração** para que opções parecidas ou relacionadas fiquem juntas. Hoje, em **Content**, as opções do card Dictionary estão soltas: "Dictionary HTML", "Dictionary buttons" (botões do popup do KOReader e do Dictionary Explorer) e "Show vocabulary builder button" são dois menus para três botões do mesmo card, enquanto a Translation tem um submenu próprio (com "Buttons") e a Wikipedia tem só o idioma, solto. Proposta: em **Content**, ficam no topo as opções gerais ("Cards", "Online card loading"), seguidas de um submenu por card com a mesma estrutura: **Dictionary card** (HTML; Buttons: popup do KOReader / Dictionary Explorer / vocabulário), **Translate card** (idioma de destino; texto de origem; Buttons: copiar / nota) e **Wikipedia card** (idioma). As chaves das configurações não mudam, então nada se perde na migração. Os testes que navegam pelo menu (`H.menuItem`) seguem os novos caminhos | ★★★ | Baixo–médio | v1.5.0 (pedido do usuário) → feito na v1.7.0 |
+| D.6 | ✅ | **Botão de expandir no header.** Alternar entre Compacto e Expandido só por gesto (abrir/pinçar) é pouco descobrível. Um botão no header do card ativo, à direita do ✎, faz o mesmo que o gesto | ★★★ | Baixo | v1.7.1 (pedido do usuário) → feito na v1.7.2 |
 | D.1 | ✅ | **Consultas online canceláveis.** Translate e Wikipedia chamam `Trapper:dismissableRunInSubprocess` fora de `Trapper:wrap`, então rodam bloqueando, no mesmo processo, sem como cancelar com um toque. Envolver em `Trapper:wrap` as torna canceláveis e não trava a interface em rede lenta. Combina com o cache (1.3) | ★★★ | Baixo | v1.1.0 → feito na v1.2.0 |
 
 ---
@@ -416,3 +418,11 @@ Ajustes no menu pedidos depois da D.5:
 - **Carregamento dos cartões online:** **Automático / Manual** (era "Só manual").
 - **Extra (visto ao conferir o menu em pt_BR):** "Idioma de destino" e o idioma da Wikipédia mostravam o código (`pt_br`, `en`). Agora mostram o nome do idioma, como nos cards.
 - **Testes:** a `settings` foi atualizada antes da mudança e cobre os estilos, os nomes dos submenus, as três caixas (incluindo a trava do último botão, com e sem o Dictionary Explorer) e os nomes dos idiomas (258 verificações). As traduções foram revisadas: saíram 17 textos sem uso e entraram os novos. "Manual" é igual em português e entrou na lista de palavras idênticas da `l10n`.
+
+### v1.7.2
+
+**Concluído:** D.6.
+
+- **Botão de expandir no header** do card ativo, depois do ✎: `unfold_more.svg` (Material Symbols) com o card compacto, `unfold_less.svg` com ele expandido, de modo que o ícone mostra o que o toque vai fazer. Ele chama o mesmo `setCardExpanded` do gesto: vale só para aquela consulta e as abertas dentro dela, e mantém a proporção do conteúdo à vista. Reverte o desvio da 3.1, que tinha deixado o botão de fora porque o header já tinha ‹, ✎ e ☰; com o ☰ removido na D.4, há espaço (conferido em screenshot com ‹, ✎ e o botão novo). Foram evitados ícones diagonais (`open_in_full`, `fullscreen`), que se confundiriam com o `open_popup.svg` do botão Details. Os fallbacks são `control.expand` e `control.collapse`, do KOReader.
+- **Altura expandida:** continua em 75% da tela; o botão usa a mesma altura do gesto e da configuração **Card height → Expanded**.
+- **Testes:** a `reading` toca no botão de verdade: oferece expandir com `unfold_more.svg` (e não compactar), expande mantendo a proporção, passa a oferecer compactar com `unfold_less.svg` e volta à mesma página. As traduções novas estão na `l10n`. 268 verificações. Validado por mutação: inverter o callback do botão derruba 3 verificações.

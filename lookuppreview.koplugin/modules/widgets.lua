@@ -1552,10 +1552,11 @@ return function(ctx)
 	end
 
 	-- The active card's header has a back button when the lookup was made
-	-- inside the preview, and a button to edit the looked up text.
+	-- inside the preview, a button to edit the looked up text and one to
+	-- expand the cards or make them compact again (as a spread or pinch does).
 	function LookupPreviewPopup:makeHeaderNavigation(is_active)
 		if not (is_active and self.plugin and self.state) then
-			return nil, nil
+			return nil, nil, nil
 		end
 
 		local back_button
@@ -1583,16 +1584,29 @@ return function(ctx)
 				return self.plugin:showEditDialog()
 			end,
 		})
-		return back_button, edit_button
+
+		local expanded = self.plugin:isCardExpanded(self.state)
+		local height_icon = expanded and ICON_COMPACT or ICON_EXPAND
+		local height_button = HeaderPageMenuButton:new({
+			icon = expanded and ICON_COMPACT_FALLBACK or ICON_EXPAND_FALLBACK,
+			icon_file = self.plugin:getPluginIconFile(height_icon),
+			width = HEADER_MENU_WIDTH,
+			show_parent = self,
+			hint = expanded and _("Make the card compact") or _("Expand the card"),
+			callback = function()
+				return self.plugin:setCardExpanded(not expanded)
+			end,
+		})
+		return back_button, edit_button, height_button
 	end
 
 	function LookupPreviewPopup:makeHeader(payload, content_width, is_active)
 		payload = payload or {}
 
-		local back_button, edit_button = self:makeHeaderNavigation(is_active)
+		local back_button, edit_button, height_button = self:makeHeaderNavigation(is_active)
 
 		local text_width = content_width
-		for _, button in ipairs({ back_button or false, edit_button or false }) do
+		for _, button in ipairs({ back_button or false, edit_button or false, height_button or false }) do
 			if button then
 				text_width = text_width - HEADER_MENU_WIDTH - HEADER_TITLE_MENU_GAP
 			end
@@ -1636,7 +1650,7 @@ return function(ctx)
 
 		local text_block = VerticalGroup:new(text_items)
 		local row_height = getWidgetSize(text_block).h or Screen:scaleBySize(24)
-		if back_button or edit_button then
+		if back_button or edit_button or height_button then
 			row_height = math.max(row_height, HEADER_MENU_HEIGHT)
 		end
 
@@ -1657,7 +1671,7 @@ return function(ctx)
 			dimen = Geom:new({ w = text_width, h = row_height }),
 			text_block,
 		})
-		for _, button in ipairs({ edit_button or false }) do
+		for _, button in ipairs({ edit_button or false, height_button or false }) do
 			if button then
 				row_items[#row_items + 1] = HorizontalSpan:new({ width = HEADER_TITLE_MENU_GAP })
 				row_items[#row_items + 1] = headerButton(button)

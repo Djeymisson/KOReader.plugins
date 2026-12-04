@@ -4,7 +4,9 @@ which cards are shown and in which order, and keys.
 
   height          spreading two fingers on the carousel expands the cards and
                   pinching compacts them, keeping the same proportion of the
-                  content in view; the setting makes new lookups open expanded
+                  content in view; the header's button does the same, its icon
+                  showing what it will do; the setting makes new lookups open
+                  expanded
   text size       a larger text size lays the content on more pages
   side previews   switching to tabs with the carousel open places it for its
                   new height, inside the screen
@@ -80,6 +82,25 @@ return function(H, ui)
 	H.step(1, function()
 		H.check("a pinch compacts them again", cardHeight() == compact, cardHeight())
 		H.check("back at the same place", H.activePage() == page_before, H.activePage())
+		local button = H.findButton("Expand the card")
+		H.check("the header offers to expand the card", button ~= nil, table.concat(H.buttonHints(), " | "))
+		H.check("by an icon, unfold_more.svg", button and tostring(button.icon_file):find("/icons/unfold_more.svg", 1, true) ~= nil, button and tostring(button.icon_file))
+		H.check("and not to make it compact", H.findButton("Make the card compact") == nil)
+		H.tapButton("Expand the card")
+	end)
+	H.step(1, function()
+		H.check("tapping it expands the cards", cardHeight() == expanded, cardHeight())
+		local page, count = H.activePage()
+		local expected = 1 + math.floor((page_before - 1) * count / count_before)
+		H.check("keeping the same proportion in view, as the spread", page == expected, string.format("%d of %d (expected %d)", page, count, expected))
+		local button = H.findButton("Make the card compact")
+		H.check("then it offers to make it compact", button ~= nil, table.concat(H.buttonHints(), " | "))
+		H.check("by an icon, unfold_less.svg", button and tostring(button.icon_file):find("/icons/unfold_less.svg", 1, true) ~= nil, button and tostring(button.icon_file))
+		H.tapButton("Make the card compact")
+	end)
+	H.step(1, function()
+		H.check("tapping it again compacts them", cardHeight() == compact, cardHeight())
+		H.check("back at the same place again", H.activePage() == page_before, H.activePage())
 		H.closeCarousel()
 	end)
 	H.step(0.5, function()

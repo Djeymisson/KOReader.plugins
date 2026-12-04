@@ -167,7 +167,7 @@ return function(ctx)
 				return string.format("%s: %s", _("Card height"), mode)
 			end,
 			help_text = _(
-				"Choose how tall the cards open. Spreading two fingers on a card expands it and pinching makes it compact again, for that lookup."
+				"Choose how tall the cards open. The button at the top right of a card, or spreading two fingers on it, expands it, and the button or a pinch makes it compact again, for that lookup."
 			),
 			sub_item_table = {
 				{

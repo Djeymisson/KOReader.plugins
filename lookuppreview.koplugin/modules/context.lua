@@ -223,6 +223,10 @@ ICON_TRANSLATE_SELECTION = "translate_selection"
 ICON_LOAD = "load_online"
 ICON_RETRY = "retry"
 ICON_EDIT_FALLBACK = "edit"
+ICON_EXPAND = "unfold_more"
+ICON_EXPAND_FALLBACK = "control.expand"
+ICON_COMPACT = "unfold_less"
+ICON_COMPACT_FALLBACK = "control.collapse"
 
 PLUGIN_ICON_DEFINITIONS = {
 	{
@@ -304,6 +308,16 @@ PLUGIN_ICON_DEFINITIONS = {
 		id = ICON_EDIT,
 		label = _("Edit the looked up text"),
 		basenames = { "edit_lookup", "edit" },
+	},
+	{
+		id = ICON_EXPAND,
+		label = _("Expand the card"),
+		basenames = { "unfold_more" },
+	},
+	{
+		id = ICON_COMPACT,
+		label = _("Make the card compact"),
+		basenames = { "unfold_less" },
 	},
 }
 

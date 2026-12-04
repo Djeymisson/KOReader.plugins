@@ -35,7 +35,7 @@ local pt = {
 	["Rounded"] = "Arredondados",
 	["Tabs"] = "Abas",
 	["Card height"] = "Altura dos cartões",
-	["Choose how tall the cards open. Spreading two fingers on a card expands it and pinching makes it compact again, for that lookup."] = "Escolha a altura com que os cartões abrem. Afastar dois dedos sobre um cartão o expande, e juntá-los o deixa compacto de novo, para aquela consulta.",
+	["Choose how tall the cards open. The button at the top right of a card, or spreading two fingers on it, expands it, and the button or a pinch makes it compact again, for that lookup."] = "Escolha a altura com que os cartões abrem. O botão no canto superior direito de um cartão, ou afastar dois dedos sobre ele, o expande, e o botão ou juntar os dedos o deixa compacto de novo, para aquela consulta.",
 	["Compact"] = "Compacta",
 	["Expanded"] = "Expandida",
 	["Text size"] = "Tamanho do texto",
@@ -98,6 +98,8 @@ local pt = {
 	["Translate only the selected text"] = "Traduzir só o texto selecionado",
 	["Load an online card"] = "Carregar um cartão online",
 	["Edit the looked up text"] = "Editar o texto consultado",
+	["Expand the card"] = "Expandir o cartão",
+	["Make the card compact"] = "Deixar o cartão compacto",
 
 	-- Cards
 	["Lookup"] = "Consulta",

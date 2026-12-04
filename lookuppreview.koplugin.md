@@ -1,4 +1,4 @@
-# Lookup Preview ![Version](https://img.shields.io/badge/version-v1.7.1-blue)
+# Lookup Preview ![Version](https://img.shields.io/badge/version-v1.7.2-blue)
 
 **Lookup Preview** is a KOReader reader plugin that changes the lookup flow for selected text. Instead of opening each native lookup window immediately, it first shows a compact floating carousel with preview cards for **Dictionary**, **Translate**, and **Wikipedia**.
 
@@ -24,7 +24,7 @@ The plugin metadata registers it as `lookuppreview` with the display name **Look
 - Runs Translate and Wikipedia queries like KOReader does, so a tap cancels a slow query (except on macOS, see Known limitations).
 - Adds an optional **Add to vocabulary builder** button to the dictionary card, like the one in KOReader's dictionary popup.
 - Looks words up without leaving the carousel: tapping a link in a definition, holding a word of a card, or editing the looked up text opens a new lookup in the same carousel, and the header's back button returns to the previous one as it was.
-- Expands the cards with a two-finger spread and makes them compact again with a pinch, with a setting for how tall they open and for the size of their text.
+- Expands the cards with a header button or a two-finger spread and makes them compact again with the same button or a pinch, with a setting for how tall they open and for the size of their text.
 - Lets each lookup choose the language to translate from, and translate the whole sentence around the selection instead of the selection alone.
 - Shows only the cards you want, in the order you want, and can open lookups from the book on the last card used.
 - Works with page turn buttons and a D-pad: left and right change cards, page turn buttons and up/down scroll the card.
@@ -62,6 +62,8 @@ lookuppreview.koplugin/
 │   ├── translate_selection.svg
 │   ├── translate_sentence.svg
 │   ├── vocabulary.svg
+│   ├── unfold_less.svg
+│   ├── unfold_more.svg
 │   └── wikipedia.svg
 └── modules/
     ├── carousel.lua
@@ -97,6 +99,8 @@ Expected primary filenames:
 | Translate only the selected text | `translate_selection.svg` | `translate_selection.png` |
 | Load an online card | `load_online.svg` | `load_online.png` |
 | Retry | `retry.svg` | `retry.png` |
+| Expand the card | `unfold_more.svg` | `unfold_more.png` |
+| Make the card compact | `unfold_less.svg` | `unfold_less.png` |
 
 The Highlight action also accepts `lookuppreview.highlight` and `dictionarypreview.highlight`; search also accepts `appbar.search`; and Full Wikipedia article also accepts `lookuppreview.wikipedia` and `dictionarypreview.wikipedia`, each with an `.svg` or `.png` extension. `open_popup` was called `read_more` in earlier versions, and a local `read_more.svg` or `read_more.png` is still accepted. If neither is present, Open native details falls back to KOReader's `chevron.up` icon. The edit button also accepts `edit.svg` or `edit.png`; if neither is present, it uses KOReader's `edit` icon; the back button uses `chevron.left`, like Previous result. If `vocabulary` is absent, Add to vocabulary builder falls back to KOReader's `plus` icon; once the word is added the button shows KOReader's `check` icon. Highlight, Go to word, Copy translation, Add translation note, Full Wikipedia article, Sentence, Load and Retry fall back to their text labels when their local icons are absent. Every button but the Wikipedia language code is an icon; holding it says what it does.
 
@@ -121,7 +125,7 @@ The menu contains:
   - **Display style**: **Carousel** (the default: the other cards are shown beside the active one) or **Tabs**;
   - **Corner style**: **Square** (the default) or **Rounded** card corners;
   - **Show card shadows**: enables or disables the dithered right and bottom shadows;
-  - **Card height**: **Compact** (the default, about a third of the screen) or **Expanded** (three quarters of it). A two-finger spread on a card expands it and a pinch makes it compact again, for that lookup;
+  - **Card height**: **Compact** (the default, about a third of the screen) or **Expanded** (three quarters of it). The header's expand button or a two-finger spread on a card expands it, and the same button or a pinch makes it compact again, for that lookup;
   - **Text size**: the size of the cards' content, from 14 to 24 (18 by default);
   - **Custom icon filenames**: lists every supported local SVG and PNG filename.
 - **Content**:
@@ -237,6 +241,7 @@ found word · dictionary name
 | Card title (`Dictionary ▾`) | The card's name; tapping it opens the list of cards, below the title. Without ▾ when only one card is shown; with tabs there is no title (the tabs name and switch the cards) and the subtitle takes its place |
 | Card subtitle | What the card shows (the word and dictionary, the languages, the article); opens the related selector when it has ▾ |
 | Edit (`edit_lookup.svg`) | Asks for another text to look up, starting from the one shown, and looks it up on the same card |
+| Expand / Compact (`unfold_more.svg` / `unfold_less.svg`) | Expands the cards to three quarters of the screen, or makes them compact again, for this lookup (like a spread or a pinch); the icon shows what a tap will do |
 
 ## Lookups inside the carousel
 
