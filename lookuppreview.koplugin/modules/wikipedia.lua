@@ -10,25 +10,6 @@ return function(ctx)
 	-- isNetworkUnavailable and onlineLookupError are shared globals defined in
 	-- modules/utils.lua (also used by translation.lua).
 
-	local function menuDimensions()
-		return Screen:getWidth() - Screen:scaleBySize(80), math.floor(Screen:getHeight() * 0.8)
-	end
-
-	local function showMenu(plugin, title, items)
-		local Menu = require("ui/widget/menu")
-		local width, height = menuDimensions()
-
-		plugin:closeLanguageMenu()
-		plugin.language_menu = Menu:new({
-			title = title,
-			item_table = items,
-			width = width,
-			height = height,
-		})
-		UIManager:show(plugin.language_menu)
-		return true
-	end
-
 	local function setWikipediaTrapWidget(Wikipedia, message)
 		if type(Wikipedia.setTrapWidget) == "function" then
 			Wikipedia:setTrapWidget(message or _("Querying Wikipedia…"))
@@ -108,8 +89,9 @@ return function(ctx)
 		return items
 	end
 
-	function LookupPreview:showWikipediaLanguageMenu(state)
-		return showMenu(self, _("Wikipedia language"), self:getWikipediaLanguageMenuItems(state))
+	-- It drops from `anchor`, the button tapped.
+	function LookupPreview:showWikipediaLanguageMenu(state, anchor)
+		return self:showCardMenu(self:getWikipediaLanguageMenuItems(state), anchor)
 	end
 
 	function LookupPreview:refreshWikipediaWithLanguage(state, lang)
@@ -192,8 +174,8 @@ return function(ctx)
 		return items
 	end
 
-	function LookupPreview:showWikipediaArticleMenu(state)
-		return showMenu(self, _("Wikipedia"), self:getWikipediaArticleMenuItems(state))
+	function LookupPreview:showWikipediaArticleMenu(state, anchor)
+		return self:showCardMenu(self:getWikipediaArticleMenuItems(state), anchor)
 	end
 
 	function LookupPreview:buildWikipediaPayload(state, page)
@@ -214,8 +196,8 @@ return function(ctx)
 			page_type = PAGE_WIKIPEDIA,
 			title = _("Wikipedia"),
 			subtitle = subtitle,
-			subtitle_callback = function()
-				return self:showWikipediaArticleMenu(state)
+			subtitle_callback = function(anchor)
+				return self:showWikipediaArticleMenu(state, anchor)
 			end,
 			subtitle_hint = _("Choose which article to show"),
 			html_body = '<div class="lp-title">' .. plainTextToHtml(title) .. "</div>" .. plainTextToHtml(extract),
@@ -259,8 +241,8 @@ return function(ctx)
 				spec = { text = tostring((state and state.wikipedia_lang) or self:getWikipediaLang()):upper() },
 				hint = _("Choose the Wikipedia language"),
 				weight = 1,
-				callback = function()
-					return self:showWikipediaLanguageMenu(state)
+				callback = function(anchor)
+					return self:showWikipediaLanguageMenu(state, anchor)
 				end,
 			},
 		}
@@ -274,8 +256,8 @@ return function(ctx)
 				spec = { text = tostring((state and state.wikipedia_lang) or self:getWikipediaLang()):upper() },
 				hint = _("Choose the Wikipedia language"),
 				weight = 0.8,
-				callback = function()
-					return self:showWikipediaLanguageMenu(state)
+				callback = function(anchor)
+					return self:showWikipediaLanguageMenu(state, anchor)
 				end,
 			},
 			{
@@ -296,8 +278,8 @@ return function(ctx)
 				spec = { text = tostring((state and state.wikipedia_lang) or self:getWikipediaLang()):upper() },
 				hint = _("Choose the Wikipedia language"),
 				weight = 0.8,
-				callback = function()
-					return self:showWikipediaLanguageMenu(state)
+				callback = function(anchor)
+					return self:showWikipediaLanguageMenu(state, anchor)
 				end,
 			},
 			{
@@ -342,8 +324,8 @@ return function(ctx)
 				spec = { text = tostring(state.wikipedia_lang or self:getWikipediaLang()):upper() },
 				hint = _("Choose the Wikipedia language"),
 				weight = 0.9,
-				callback = function()
-					return self:showWikipediaLanguageMenu(state)
+				callback = function(anchor)
+					return self:showWikipediaLanguageMenu(state, anchor)
 				end,
 			},
 		}

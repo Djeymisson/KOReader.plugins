@@ -5,7 +5,7 @@ Plano de evolução do [Lookup Preview](./lookuppreview.koplugin.md), ordenado p
 **Legenda:** ⬜ pendente · 🟨 em andamento · ✅ concluído · ⏸️ adiado · ❌ descartado
 **Valor:** ★ (baixo) a ★★★★★ (alto) · **Esforço:** Baixo / Médio / Alto
 
-Versão atual: **v1.7.1**
+Versão atual: **v1.7.3**
 
 ## Entregas
 
@@ -25,6 +25,7 @@ Versão atual: **v1.7.1**
 | v1.7.0 | D.5: reorganizar os menus de configuração | ✅ |
 | v1.7.1 | Ajustes nos nomes e na estrutura do menu | ✅ |
 | v1.7.2 | D.6: botão de expandir no header | ✅ |
+| v1.7.3 | D.7: listas dos cards ancoradas no botão | ✅ |
 | v1.8.0 | 4.1: nota de estudo | ⬜ |
 | v1.9.0 | 4.4: preferências por livro | ⬜ |
 | v1.10.0 | 4.2: histórico de consultas | ⬜ |
@@ -288,6 +289,7 @@ Fora do plano original; ainda sem fase definida.
 | D.3 | ✅ | **Localização pt_BR/pt_PT** no padrão dos outros plugins do repositório (`lookuppreview_l10n.lua`, como `dictionaryexplorer_l10n.lua` e `pageanchor_l10n.lua`): uma tabela com os textos próprios do plugin (menus, ajuda, dicas dos botões, mensagens dos cards), usando o catálogo do KOReader para os termos nativos e para os outros idiomas. Hoje esses textos aparecem em inglês no KOReader em português, porque o catálogo do KOReader não os contém | ★★★★ | Médio | v1.4.2 (pedido do usuário) → feito na v1.5.0 |
 | D.4 | ✅ | **Seletor de cards no título.** Tirar o botão ☰ que fica ao lado do ✎ e abrir a lista de cards tocando no título do card, com um indicador visível de que o título é tocável (por exemplo, `Dictionary ▾`, no padrão do subtítulo que já abre listas). Isso libera espaço no header. A definir na implementação: no card Dictionary o título hoje é a palavra consultada, então o nome do card precisa de um lugar próprio (uma linha pequena acima da palavra, ou a palavra passa para o subtítulo); no modo de abas, onde as abas já fazem esse papel, o título talvez nem precise do indicador | ★★★ | Baixo–médio | v1.4.3 (pedido do usuário) → feito na v1.5.0 |
 | D.5 | ✅ | **Reorganizar os menus de configuração** para que opções parecidas ou relacionadas fiquem juntas. Hoje, em **Content**, as opções do card Dictionary estão soltas: "Dictionary HTML", "Dictionary buttons" (botões do popup do KOReader e do Dictionary Explorer) e "Show vocabulary builder button" são dois menus para três botões do mesmo card, enquanto a Translation tem um submenu próprio (com "Buttons") e a Wikipedia tem só o idioma, solto. Proposta: em **Content**, ficam no topo as opções gerais ("Cards", "Online card loading"), seguidas de um submenu por card com a mesma estrutura: **Dictionary card** (HTML; Buttons: popup do KOReader / Dictionary Explorer / vocabulário), **Translate card** (idioma de destino; texto de origem; Buttons: copiar / nota) e **Wikipedia card** (idioma). As chaves das configurações não mudam, então nada se perde na migração. Os testes que navegam pelo menu (`H.menuItem`) seguem os novos caminhos | ★★★ | Baixo–médio | v1.5.0 (pedido do usuário) → feito na v1.7.0 |
+| D.7 | ✅ | **Listas dos cards ancoradas no botão.** A lista de resultados do dicionário (e os menus de idioma da Tradução e da Wikipédia) usavam o `Menu` do KOReader, que abre no canto superior esquerdo, longe do card, com outro visual. Trocar por uma lista própria que cai do botão tocado, no estilo do card | ★★★★ | Médio | v1.7.2 (pedido do usuário) → feito na v1.7.3 |
 | D.6 | ✅ | **Botão de expandir no header.** Alternar entre Compacto e Expandido só por gesto (abrir/pinçar) é pouco descobrível. Um botão no header do card ativo, à direita do ✎, faz o mesmo que o gesto | ★★★ | Baixo | v1.7.1 (pedido do usuário) → feito na v1.7.2 |
 | D.1 | ✅ | **Consultas online canceláveis.** Translate e Wikipedia chamam `Trapper:dismissableRunInSubprocess` fora de `Trapper:wrap`, então rodam bloqueando, no mesmo processo, sem como cancelar com um toque. Envolver em `Trapper:wrap` as torna canceláveis e não trava a interface em rede lenta. Combina com o cache (1.3) | ★★★ | Baixo | v1.1.0 → feito na v1.2.0 |
 
@@ -426,3 +428,17 @@ Ajustes no menu pedidos depois da D.5:
 - **Botão de expandir no header** do card ativo, depois do ✎: `unfold_more.svg` (Material Symbols) com o card compacto, `unfold_less.svg` com ele expandido, de modo que o ícone mostra o que o toque vai fazer. Ele chama o mesmo `setCardExpanded` do gesto: vale só para aquela consulta e as abertas dentro dela, e mantém a proporção do conteúdo à vista. Reverte o desvio da 3.1, que tinha deixado o botão de fora porque o header já tinha ‹, ✎ e ☰; com o ☰ removido na D.4, há espaço (conferido em screenshot com ‹, ✎ e o botão novo). Foram evitados ícones diagonais (`open_in_full`, `fullscreen`), que se confundiriam com o `open_popup.svg` do botão Details. Os fallbacks são `control.expand` e `control.collapse`, do KOReader.
 - **Altura expandida:** continua em 75% da tela; o botão usa a mesma altura do gesto e da configuração **Card height → Expanded**.
 - **Testes:** a `reading` toca no botão de verdade: oferece expandir com `unfold_more.svg` (e não compactar), expande mantendo a proporção, passa a oferecer compactar com `unfold_less.svg` e volta à mesma página. As traduções novas estão na `l10n`. 268 verificações. Validado por mutação: inverter o callback do botão derruba 3 verificações.
+
+### v1.7.3
+
+**Concluído:** D.7.
+
+- **`CardDropdown`** (em `widgets.lua`): uma lista que cai do botão tocado, no estilo do seletor de cards (borda fina, `•` e negrito no item ativo). O seletor de cards (`SimplePageMenu`) passou a ser um caso dele. O subtítulo e os botões do rodapé passam a própria área ao callback, que vira a âncora.
+- **Posição:** abaixo do botão, a 2 dp dele, dentro do card quando cabe; senão atravessa a borda do card, para baixo ou para cima, onde a tela tiver espaço (no card compacto, com o card no pé da tela, sobe sobre o livro). A largura é a do item mais longo, de 220 dp até a área de texto do card, com o mesmo recuo do texto dos dois lados, para não parecer uma faixa no card.
+- **Listas longas:** no máximo 60% da altura da tela; o resto em páginas, com os chevrons do rodapé do card e `n / m` no pé (a seta sem página fica esmaecida), abrindo na página do item ativo. Itens fixos (`pinned`) ficam no topo de todas as páginas: **Translate from ›** na lista de idiomas de destino, que abre na página do idioma atual, e a linha `‹` de voltar dos submenus.
+- **Submenus e itens do `Menu`:** `CardDropdown.fromMenuItems` lê os itens no formato do `Menu` do KOReader (`text_func`, `checked_func`, `enabled_func`, `separator`, `sub_item_table`), então quem monta os itens, também usados no menu de configurações, não mudou. Um item com submenu mostra `›` e o abre no lugar dele.
+- **Teclas** (como no `Menu` que a lista substitui): ↑/↓ movem a seleção, pulando itens desabilitados e passando de página nas pontas; Press escolhe; ←/→ e os botões de virar página trocam de página; Back fecha. A seleção é um fundo cinza-claro na linha: visível desde a abertura sem tela de toque, e a partir da primeira tecla com ela. Um submenu herda a seleção visível.
+- **Correção (revisão):** `enabled_func` que devolvia `false` não desabilitava o item, porque `ok and value or nil` transformava `false` em `nil`; agora o valor é preservado.
+- **Harness:** `H.step` chamado dentro de outro passo era agendado contando o tempo já decorrido duas vezes, e a `reading`, mais longa, passou do limite de 120 s. Agora o relógio conta a partir do primeiro passo, como a documentação dele já dizia.
+- **Usam a lista:** resultados do dicionário, idiomas de destino e de origem da Tradução, idioma e artigos da Wikipédia, todos por `LookupPreview:showCardMenu`. Nenhum card usa mais o `Menu` do KOReader.
+- **Testes:** a `reading` toca de verdade no subtítulo e nos itens: lista dentro do card compacto com poucos resultados, atravessando a borda com muitos, dentro da tela e em até 60% da altura, páginas (‹ e ›), abrir na página do resultado ativo, recuo igual dos dois lados com nomes longos, tocar fora; na Tradução, Translate from fixo na página em que a lista abre, ida e volta do submenu e escolha do espanhol; na Wikipédia, a lista sobe do botão de idioma; teclas (↑/↓, troca de página nas pontas, Press, ←/→, virar página, Back) e um item desabilitado por `enabled_func` (não responde ao toque, a seleção o pula). 320 verificações. Validado por mutação: voltar o `ok and value or nil` derruba 5 verificações.

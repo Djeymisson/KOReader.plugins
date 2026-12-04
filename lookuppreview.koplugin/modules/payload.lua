@@ -28,8 +28,8 @@ return function(ctx)
 		payload = copyTable(payload)
 
 		if getLoadStatus(state, PAGE_DICTIONARY) == LOAD_DONE and state.preview_count and state.preview_count > 1 then
-			payload.subtitle_callback = function()
-				return plugin:showDictionaryMenu(state)
+			payload.subtitle_callback = function(anchor)
+				return plugin:showDictionaryMenu(state, anchor)
 			end
 		end
 
@@ -123,8 +123,8 @@ return function(ctx)
 	end
 
 	local function getWikipediaLanguageCallback(plugin, state)
-		return function()
-			return plugin:showWikipediaLanguageMenu(state)
+		return function(anchor)
+			return plugin:showWikipediaLanguageMenu(state, anchor)
 		end
 	end
 

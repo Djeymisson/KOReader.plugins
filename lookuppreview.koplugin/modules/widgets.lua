@@ -486,8 +486,15 @@ return function(ctx)
 		end
 	end
 
+	-- The callback gets where the subtitle is, for a list to drop from it.
 	function HeaderSubtitleButton:onTapHeaderSubtitle()
-		return runCallback(self.callback)
+		if not self.callback then
+			return true
+		end
+		local dimen = self.dimen
+		local anchor = Geom:new({ x = dimen.x, y = dimen.y, w = dimen.w, h = dimen.h })
+		anchor.align_left = true
+		return self.callback(anchor)
 	end
 
 	function HeaderSubtitleButton:onHoldHeaderSubtitle()
@@ -821,49 +828,249 @@ return function(ctx)
 		end
 	end
 
+	-- The callback gets where the button is, for a list to drop from it.
 	function DictionaryCardButton:onTapDictionaryButton()
-		return runCallback(self.callback)
+		if not self.callback then
+			return true
+		end
+		local dimen = self.dimen
+		local anchor = Geom:new({ x = dimen.x, y = dimen.y, w = dimen.w, h = dimen.h })
+		anchor.align_left = true
+		return self.callback(anchor)
 	end
 
 	function DictionaryCardButton:onHoldDictionaryButton()
 		return showButtonHint(self.hint, self.dimen, self.show_parent)
 	end
 
-	SimplePageMenu = InputContainer:extend({
+	-- A list that drops from a button of the card: the card's title (the list
+	-- of cards) or its subtitle (the dictionary results). It opens below the
+	-- button, inside the card when it fits there; when it does not (a compact
+	-- card, many items), it crosses the card's edge, below the button or above
+	-- it, wherever the screen has room. A list taller than that is shown a page
+	-- at a time, with ‹ n/m › at its foot; pinned items (at the start of the
+	-- list) stay at the top of every page. An item with sub_items opens them in
+	-- its place, under a pinned ‹ row that goes back.
+	CardDropdown = InputContainer:extend({
 		parent_popup = nil,
-		active_index = PAGE_DICTIONARY,
-		anchor_dimen = nil,
+		-- { text =, active =, enabled = false (greyed out), separator = (a line
+		-- below it), pinned = (on every page), callback =, sub_items = { … } };
+		-- fromMenuItems makes them
+		-- from the items of KOReader's Menu.
+		items = nil,
+		anchor_dimen = nil, -- the button's area on screen (align_left: open on its left edge)
+		-- Called with the list when it closes itself, and with the list replacing
+		-- it when it opens a submenu or goes back.
+		close_callback = nil,
+		previous = nil, -- the list a submenu goes back to
+		-- Keys: the row selected (pinned rows first, then the page's), and
+		-- whether it is shown (at once without touch, after a key with it).
+		focus = nil,
+		show_focus = nil,
 		visible_dimen = nil,
 		container = nil,
+		page = nil,
+		rows_per_page = nil,
+		page_count = nil,
 	})
 
-	function SimplePageMenu:makeRow(page_index, width)
-		local is_active = page_index == self.active_index
-		local label = makeTextLabel(
-			(is_active and "• " or "  ") .. PAGE_TITLES[page_index],
-			HEADER_MENU_FACE,
-			width - 2 * PAGE_MENU_PADDING_H,
-			is_active
-		)
+	local DROPDOWN_ACTIVE_PREFIX = "• "
+	local DROPDOWN_INACTIVE_PREFIX = "  "
 
-		return LeftContainer:new({
-			allow_mirroring = false,
-			dimen = Geom:new({ w = width, h = PAGE_MENU_ITEM_HEIGHT }),
-			HorizontalGroup:new({
-				HorizontalSpan:new({ width = PAGE_MENU_PADDING_H }),
-				label,
+	local DROPDOWN_BACK_PREFIX = "‹ "
+	local DROPDOWN_SUBMENU_SUFFIX = "  ›"
+
+	local function getDropdownItemText(item)
+		local text = tostring(item.text or EMPTY_TEXT)
+		if item.back then
+			return DROPDOWN_BACK_PREFIX .. text
+		end
+		text = (item.active and DROPDOWN_ACTIVE_PREFIX or DROPDOWN_INACTIVE_PREFIX) .. text
+		if item.sub_items then
+			text = text .. DROPDOWN_SUBMENU_SUFFIX
+		end
+		return text
+	end
+
+	local function callMenuFunction(fn, item)
+		if type(fn) ~= "function" then
+			return nil
+		end
+		local ok, value = pcall(fn, item)
+		if not ok then
+			return nil
+		end
+		return value -- false included: enabled_func says so
+	end
+
+	-- The items of KOReader's Menu (text or text_func, checked_func,
+	-- enabled_func, separator, callback, sub_item_table) as the list's own.
+	function CardDropdown.fromMenuItems(menu_items)
+		local items = {}
+		for index = 1, #(menu_items or {}) do
+			local menu_item = menu_items[index]
+			local item = {
+				text = menu_item.text or callMenuFunction(menu_item.text_func, menu_item) or EMPTY_TEXT,
+				active = menu_item.active or callMenuFunction(menu_item.checked_func, menu_item) and true or nil,
+				enabled = menu_item.enabled,
+				separator = menu_item.separator,
+				pinned = menu_item.pinned,
+				callback = menu_item.callback,
+			}
+			if menu_item.enabled_func and callMenuFunction(menu_item.enabled_func, menu_item) == false then
+				item.enabled = false
+			end
+			local sub_items = menu_item.sub_items or menu_item.sub_item_table
+			if type(sub_items) == "table" then
+				item.sub_items = CardDropdown.fromMenuItems(sub_items)
+			end
+			items[#items + 1] = item
+		end
+		return items
+	end
+
+	-- How far a list keeps from the card's sides: as far as the card's text, so
+	-- that a wide list does not look like a band across the card.
+	local DROPDOWN_CARD_INSET = CARD_BORDER_SIZE + CARD_PADDING_H
+
+	-- The area of the card the list belongs to, without its shadow.
+	function CardDropdown:getCardBounds()
+		local popup = self.parent_popup
+		if not (popup and popup.getActiveCardDirtyDimen) then
+			return nil
+		end
+		local dimen = popup:getActiveCardDirtyDimen()
+		local row = popup.card_container
+		return Geom:new({
+			x = dimen.x,
+			y = dimen.y,
+			w = popup.card_width or (row and row.card_width) or dimen.w,
+			h = (row and row.card_height) or dimen.h,
+		})
+	end
+
+	-- As wide as its longest item (but never narrower than the card menu, nor
+	-- wider than the card's text).
+	function CardDropdown:getContentWidth(card, border_size)
+		local screen_width = Screen:getWidth()
+		local max_width = (card and (card.w - 2 * DROPDOWN_CARD_INSET) or (screen_width - 2 * CARD_EDGE_MARGIN))
+			- 2 * border_size
+		max_width = math.min(max_width, screen_width - 2 * CARD_EDGE_MARGIN - 2 * border_size)
+
+		local widest = 0
+		for index = 1, #self.items do
+			local item = self.items[index]
+			local label = makeTextLabel(getDropdownItemText(item), HEADER_MENU_FACE, max_width, item.active)
+			widest = math.max(widest, getWidgetSize(label).w or 0)
+			label:free()
+		end
+
+		return math.max(1, math.min(max_width, math.max(PAGE_MENU_WIDTH, widest + 2 * PAGE_MENU_PADDING_H)))
+	end
+
+	-- Every row is PAGE_MENU_ITEM_HEIGHT tall, its separator included, so that
+	-- a tap finds its row by its height alone.
+	function CardDropdown:makeRow(item, width, focused)
+		if not item then
+			return VerticalSpan:new({ width = PAGE_MENU_ITEM_HEIGHT })
+		end
+		local line_height = item.separator and Size.line.thin or 0
+		local label = TextWidget:new({
+			text = getDropdownItemText(item),
+			face = HEADER_MENU_FACE,
+			bold = item.active and true or false,
+			fgcolor = item.enabled == false and Blitbuffer.COLOR_GRAY or Blitbuffer.COLOR_BLACK,
+			max_width = math.max(1, width - 2 * PAGE_MENU_PADDING_H),
+		})
+		local row = FrameContainer:new({
+			background = focused and Blitbuffer.COLOR_LIGHT_GRAY or Blitbuffer.COLOR_WHITE,
+			bordersize = 0,
+			margin = 0,
+			padding = 0,
+			LeftContainer:new({
+				allow_mirroring = false,
+				dimen = Geom:new({ w = width, h = PAGE_MENU_ITEM_HEIGHT - line_height }),
+				HorizontalGroup:new({
+					HorizontalSpan:new({ width = PAGE_MENU_PADDING_H }),
+					label,
+				}),
+			}),
+		})
+		if line_height == 0 then
+			return row
+		end
+		return VerticalGroup:new({
+			row,
+			LineWidget:new({
+				background = Blitbuffer.COLOR_LIGHT_GRAY,
+				dimen = Geom:new({ w = width, h = line_height }),
 			}),
 		})
 	end
 
-	function SimplePageMenu:makeContainer(content_width, border_size)
+	-- The card footer's chevrons, an arrow greyed out where there is no page to
+	-- go to.
+	function CardDropdown:makePagerArrow(icon, enabled)
+		local plugin = self.parent_popup and self.parent_popup.plugin
+		local icon_file = plugin and plugin.getPluginIconFile and plugin:getPluginIconFile(icon)
+		return IconWidget:new({
+			file = icon_file,
+			icon = not icon_file and icon or nil,
+			width = DICTIONARY_ICON_SIZE,
+			height = DICTIONARY_ICON_SIZE,
+			alpha = true,
+			is_icon = icon_file and true or nil,
+			dim = not enabled,
+		})
+	end
+
+	-- ‹ n/m ›, with the card footer's chevrons.
+	function CardDropdown:makePager(width)
+		local third = math.floor(width / 3)
+		local line_height = Size.line.thin
+		local height = PAGE_MENU_ITEM_HEIGHT - line_height
+
+		local function cell(widget, cell_width)
+			return CenterContainer:new({ dimen = Geom:new({ w = cell_width, h = height }), widget })
+		end
+
+		return VerticalGroup:new({
+			LineWidget:new({
+				background = Blitbuffer.COLOR_LIGHT_GRAY,
+				dimen = Geom:new({ w = width, h = line_height }),
+			}),
+			HorizontalGroup:new({
+				cell(self:makePagerArrow(ICON_PREVIOUS, self.page > 1), third),
+				cell(
+					TextWidget:new({
+						text = string.format("%d / %d", self.page, self.page_count),
+						face = HEADER_MENU_FACE,
+					}),
+					width - 2 * third
+				),
+				cell(self:makePagerArrow(ICON_NEXT, self.page < self.page_count), third),
+			}),
+		})
+	end
+
+	function CardDropdown:makeContainer()
 		local rows = {}
-		for position = 1, #self.cards do
-			rows[#rows + 1] = self:makeRow(self.cards[position], content_width)
+		local focus = self.show_focus and self.focus or nil
+		for position = 1, #self.pinned_items do
+			rows[#rows + 1] = self:makeRow(self.pinned_items[position], self.content_width, focus == position)
+		end
+		local first = (self.page - 1) * self.rows_per_page
+		for position = 1, self.rows_per_page do
+			-- The last page is padded, so the list keeps its size from page to page.
+			local row = #self.pinned_items + position
+			rows[#rows + 1] = self:makeRow(self.paged_items[first + position], self.content_width, focus == row)
+		end
+		if self.page_count > 1 then
+			rows[#rows + 1] = self:makePager(self.content_width)
 		end
 		return FrameContainer:new({
 			background = Blitbuffer.COLOR_WHITE,
-			bordersize = border_size,
+			bordersize = self.border_size,
 			color = Blitbuffer.COLOR_DARK_GRAY,
 			margin = 0,
 			padding = 0,
@@ -871,126 +1078,380 @@ return function(ctx)
 		})
 	end
 
-	function SimplePageMenu:getPosition(width, height, screen_width, screen_height)
-		local parent_dimen = self.parent_popup and self.parent_popup.visible_dimen
-		local anchor = self.anchor_dimen
-		local x = anchor and (anchor.align_left and anchor.x or (anchor.x + anchor.w - width))
-			or math.floor((screen_width - width) / 2)
-		x = clamp(x, CARD_EDGE_MARGIN, screen_width - width - CARD_EDGE_MARGIN)
-
-		local y
-		if anchor then
-			y = anchor.y + anchor.h + PAGE_MENU_GAP
-		elseif parent_dimen then
-			y = parent_dimen.y + CARD_BORDER_SIZE + CARD_PADDING_TOP
-		else
-			y = math.floor((screen_height - height) / 2)
+	-- How many items, besides the pinned ones, fit in `limit` pixels, and in
+	-- how many pages.
+	function CardDropdown:paginate(limit)
+		local count = math.max(1, #self.paged_items)
+		local frame = 2 * self.border_size + #self.pinned_items * PAGE_MENU_ITEM_HEIGHT
+		if count * PAGE_MENU_ITEM_HEIGHT + frame <= limit then
+			return count, 1
 		end
-
-		if parent_dimen then
-			local min_y = parent_dimen.y + CARD_BORDER_SIZE
-			local max_y = parent_dimen.y + parent_dimen.h - height - CARD_BORDER_SIZE
-			if max_y >= min_y then
-				y = clamp(y, min_y, max_y)
-			else
-				y = clamp(y, CARD_EDGE_MARGIN, screen_height - height - CARD_EDGE_MARGIN)
-			end
-		else
-			y = clamp(y, CARD_EDGE_MARGIN, screen_height - height - CARD_EDGE_MARGIN)
-		end
-
-		return x, y
+		-- One row goes to the pager.
+		local rows = math.max(1, math.floor((limit - frame) / PAGE_MENU_ITEM_HEIGHT) - 1)
+		return rows, math.ceil(count / rows)
 	end
 
-	function SimplePageMenu:init()
-		local screen_width = Screen:getWidth()
-		local screen_height = Screen:getHeight()
-		local border_size = Size.border.thin
-		local content_width = math.min(PAGE_MENU_WIDTH, screen_width - 2 * CARD_EDGE_MARGIN - 2 * border_size)
+	-- Where the list goes, and how many items it shows at a time.
+	function CardDropdown:layout(screen_width, screen_height, card)
+		local frame = 2 * self.border_size
+		local width = self.content_width + frame
+		local anchor = self.anchor_dimen
+		local max_height = math.floor(screen_height * DROPDOWN_MAX_HEIGHT_RATIO)
 
-		local plugin = self.parent_popup and self.parent_popup.plugin
-		self.cards = plugin and plugin:getVisibleCards() or CARD_IDS
-		self.container = self:makeContainer(content_width, border_size)
+		local x
+		if anchor then
+			x = anchor.align_left and anchor.x or (anchor.x + anchor.w - width)
+		elseif card then
+			x = card.x + math.floor((card.w - width) / 2)
+		else
+			x = math.floor((screen_width - width) / 2)
+		end
+		if card then
+			x = clamp(x, card.x + DROPDOWN_CARD_INSET, card.x + card.w - DROPDOWN_CARD_INSET - width)
+		end
+		x = clamp(x, CARD_EDGE_MARGIN, screen_width - width - CARD_EDGE_MARGIN)
 
-		local container_size = getWidgetSize(self.container)
-		local width = container_size.w and container_size.w > 0 and container_size.w or content_width + 2 * border_size
-		local height = container_size.h and container_size.h > 0 and container_size.h
-			or PAGE_MENU_ITEM_HEIGHT * #self.cards + 2 * border_size
-		local x, y = self:getPosition(width, height, screen_width, screen_height)
+		if not anchor then
+			local rows, pages = self:paginate(math.min(max_height, screen_height - 2 * CARD_EDGE_MARGIN))
+			local height = (#self.pinned_items + rows + (pages > 1 and 1 or 0)) * PAGE_MENU_ITEM_HEIGHT + frame
+			local y = card and (card.y + CARD_BORDER_SIZE + CARD_PADDING_TOP) or math.floor((screen_height - height) / 2)
+			return x, clamp(y, CARD_EDGE_MARGIN, screen_height - height - CARD_EDGE_MARGIN), width, height, rows, pages
+		end
 
-		self.visible_dimen = Geom:new({ x = x, y = y, w = width, h = height })
-		self.dimen = Screen:getSize()
+		local below_y = anchor.y + anchor.h + DROPDOWN_GAP
+		local space_below = screen_height - CARD_EDGE_MARGIN - below_y
+		local space_above = anchor.y - DROPDOWN_GAP - CARD_EDGE_MARGIN
+		local rows, pages = self:paginate(math.min(max_height, math.max(space_below, space_above)))
+		local height = (#self.pinned_items + rows + (pages > 1 and 1 or 0)) * PAGE_MENU_ITEM_HEIGHT + frame
 
+		local y
+		if card and below_y + height <= card.y + card.h - CARD_BORDER_SIZE then
+			y = below_y -- inside the card
+		elseif height <= space_below then
+			y = below_y -- across the card's bottom edge
+		elseif height <= space_above then
+			y = anchor.y - DROPDOWN_GAP - height -- above the button
+		else
+			y = space_below >= space_above and below_y or (anchor.y - DROPDOWN_GAP - height)
+		end
+		y = clamp(y, CARD_EDGE_MARGIN, math.max(CARD_EDGE_MARGIN, screen_height - height - CARD_EDGE_MARGIN))
+
+		return x, y, width, height, rows, pages
+	end
+
+	function CardDropdown:getActivePosition()
+		for index = 1, #self.paged_items do
+			if self.paged_items[index].active then
+				return index
+			end
+		end
+		return 1
+	end
+
+	function CardDropdown:buildLayout()
+		self.container = self:makeContainer()
 		self[1] = TopContainer:new({
 			dimen = Screen:getSize(),
 			VerticalGroup:new({
-				VerticalSpan:new({ width = y }),
+				VerticalSpan:new({ width = self.visible_dimen.y }),
 				HorizontalGroup:new({
-					HorizontalSpan:new({ width = x }),
+					HorizontalSpan:new({ width = self.visible_dimen.x }),
 					self.container,
 				}),
 			}),
 		})
+	end
+
+	function CardDropdown:init()
+		self.items = self.items or {}
+		self.border_size = Size.border.thin
+		self.pinned_items = {}
+		self.paged_items = {}
+		for index = 1, #self.items do
+			local item = self.items[index]
+			-- Only the items at the start of the list can be pinned.
+			if item.pinned and #self.paged_items == 0 then
+				self.pinned_items[#self.pinned_items + 1] = item
+			else
+				self.paged_items[#self.paged_items + 1] = item
+			end
+		end
+
+		local screen_width = Screen:getWidth()
+		local screen_height = Screen:getHeight()
+		local card = self:getCardBounds()
+		self.content_width = self:getContentWidth(card, self.border_size)
+
+		local x, y, width, height, rows, pages = self:layout(screen_width, screen_height, card)
+		self.rows_per_page = rows
+		self.page_count = pages
+		-- Opens on the page of the item shown, which keys start from.
+		local active = self:getActivePosition()
+		self.page = math.floor((active - 1) / rows) + 1
+		if self.show_focus == nil then
+			self.show_focus = not IS_TOUCH_DEVICE
+		end
+		self:setFocus(#self.pinned_items + active - (self.page - 1) * rows, 1)
+
+		self.visible_dimen = Geom:new({ x = x, y = y, w = width, h = height })
+		self.dimen = Screen:getSize()
+		self:buildLayout()
 
 		if IS_TOUCH_DEVICE then
 			self.ges_events = tapEvent("TapPageMenu", self.dimen)
 		end
 
 		if HAS_KEYS then
+			local group = Device.input.group
 			self.key_events = {
-				Close = { { Device.input.group.Back } },
+				Close = { { group.Back } },
+				NextPage = { { group.PgFwd } },
+				PrevPage = { { group.PgBack } },
 			}
+			if Device:hasDPad() then
+				self.key_events.FocusUp = { { "Up" } }
+				self.key_events.FocusDown = { { "Down" } }
+				self.key_events.NextPageRight = { { "Right" }, event = "NextPage" }
+				self.key_events.PrevPageLeft = { { "Left" }, event = "PrevPage" }
+				self.key_events.Press = { { "Press" } }
+			end
 		end
 	end
 
-	function SimplePageMenu:onShow()
+	-- The rows of the page shown: the pinned items, then the page's.
+	function CardDropdown:getRowCount()
+		local first = (self.page - 1) * self.rows_per_page
+		return #self.pinned_items + math.max(0, math.min(self.rows_per_page, #self.paged_items - first))
+	end
+
+	function CardDropdown:getRowItem(row)
+		local pinned = #self.pinned_items
+		if row <= pinned then
+			return self.pinned_items[row]
+		end
+		return self.paged_items[(self.page - 1) * self.rows_per_page + row - pinned]
+	end
+
+	-- Selects `row`, or the nearest item that can be chosen from it in
+	-- `direction` (1 down, -1 up). Returns false when there is none.
+	function CardDropdown:setFocus(row, direction)
+		local count = self:getRowCount()
+		row = clamp(row, 1, math.max(1, count))
+		while row >= 1 and row <= count do
+			local item = self:getRowItem(row)
+			if item and item.enabled ~= false then
+				self.focus = row
+				return true
+			end
+			row = row + direction
+		end
+		return false
+	end
+
+	function CardDropdown:refresh()
+		self:buildLayout()
+		UIManager:setDirty(self, function()
+			return "ui", self.visible_dimen
+		end)
+		return true
+	end
+
+	-- Up and Down move the selection; at the edge of a page they go on to the
+	-- next or previous one. The first key only shows where the selection is.
+	function CardDropdown:moveFocus(direction)
+		if not self.show_focus then
+			self.show_focus = true
+			return self:refresh()
+		end
+		local focus = self.focus or 0
+		if self:setFocus(focus + direction, direction) and self.focus ~= focus then
+			return self:refresh()
+		end
+		if direction > 0 and self.page < self.page_count then
+			self.page = self.page + 1
+			self:setFocus(#self.pinned_items + 1, 1)
+		elseif direction < 0 and self.page > 1 then
+			self.page = self.page - 1
+			self:setFocus(self:getRowCount(), -1)
+		else
+			self.focus = focus
+		end
+		return self:refresh()
+	end
+
+	function CardDropdown:onFocusUp()
+		return self:moveFocus(-1)
+	end
+
+	function CardDropdown:onFocusDown()
+		return self:moveFocus(1)
+	end
+
+	function CardDropdown:onNextPage()
+		return self:goToPage(self.page + 1)
+	end
+
+	function CardDropdown:onPrevPage()
+		return self:goToPage(self.page - 1)
+	end
+
+	function CardDropdown:onPress()
+		if not self.show_focus then
+			self.show_focus = true
+			return self:refresh()
+		end
+		return self:chooseItem(self.focus and self:getRowItem(self.focus))
+	end
+
+	function CardDropdown:onShow()
 		UIManager:setDirty(self.parent_popup and self.parent_popup.dialog or self, function()
 			return "ui", self.visible_dimen or Screen:getSize()
 		end)
 	end
 
-	function SimplePageMenu:onCloseWidget()
+	function CardDropdown:onCloseWidget()
 		UIManager:setDirty(self.parent_popup and self.parent_popup.dialog or self, function()
 			return "partial", self.visible_dimen or Screen:getSize()
 		end)
 	end
 
-	function SimplePageMenu:onClose()
-		if self.parent_popup then
-			self.parent_popup.page_menu = nil
-		end
+	-- Closed by itself (a tap outside, an item, Back), or replaced by
+	-- `replacement` (a submenu, or the list it goes back to).
+	function CardDropdown:dismiss(replacement)
 		UIManager:close(self)
+		if self.close_callback then
+			self.close_callback(self, replacement)
+		end
+	end
+
+	function CardDropdown:replaceWith(items, previous)
+		local replacement = CardDropdown:new({
+			parent_popup = self.parent_popup,
+			items = items,
+			anchor_dimen = self.anchor_dimen,
+			close_callback = self.close_callback,
+			previous = previous,
+			show_focus = self.show_focus,
+		})
+		self:dismiss(replacement)
+		UIManager:show(replacement)
 		return true
 	end
 
-	function SimplePageMenu:getPageIndexFromTap(y)
-		local item_index = math.floor((y - self.visible_dimen.y) / PAGE_MENU_ITEM_HEIGHT) + 1
-		return self.cards[clamp(item_index, 1, #self.cards)]
+	function CardDropdown:openSubmenu(item)
+		local items = { { text = item.text, back = true, separator = true, pinned = true } }
+		for index = 1, #item.sub_items do
+			items[#items + 1] = item.sub_items[index]
+		end
+		return self:replaceWith(items, self)
 	end
 
-	function SimplePageMenu:onTapPageMenu(_arg, ges)
+	function CardDropdown:goBack()
+		local previous = self.previous
+		return self:replaceWith(previous.items, previous.previous)
+	end
+
+	function CardDropdown:onClose()
+		self:dismiss()
+		return true
+	end
+
+	function CardDropdown:goToPage(page)
+		page = clamp(page, 1, self.page_count)
+		if page == self.page then
+			return true
+		end
+		self.page = page
+		self:setFocus(#self.pinned_items + 1, 1)
+		return self:refresh()
+	end
+
+	-- The item at screen height `y` (nil on the padding of the last page), or
+	-- "pager" on the pager's row.
+	function CardDropdown:getItemAt(y)
+		local pinned = #self.pinned_items
+		local row = math.floor((y - self.visible_dimen.y - self.border_size) / PAGE_MENU_ITEM_HEIGHT) + 1
+		row = clamp(row, 1, pinned + self.rows_per_page + (self.page_count > 1 and 1 or 0))
+		if row <= pinned then
+			return self.pinned_items[row]
+		end
+		row = row - pinned
+		if row > self.rows_per_page then
+			return "pager"
+		end
+		return self.paged_items[(self.page - 1) * self.rows_per_page + row]
+	end
+
+	function CardDropdown:onTapPageMenu(_arg, ges)
 		if not ges or not ges.pos or not self.visible_dimen then
 			return false
 		end
 
 		if ges.pos:notIntersectWith(self.visible_dimen) then
-			if self.parent_popup then
-				self.parent_popup:closePageMenu()
-			else
-				UIManager:close(self)
-			end
+			self:dismiss()
 			return true
 		end
 
-		local parent = self.parent_popup
-		local page_index = self:getPageIndexFromTap(ges.pos.y)
-		if parent then
-			parent:closePageMenu()
-			return parent.plugin:switchToPage(page_index)
+		local item = self:getItemAt(ges.pos.y)
+		if item == "pager" then
+			local third = math.floor(self.visible_dimen.w / 3)
+			local offset = ges.pos.x - self.visible_dimen.x
+			if offset < third then
+				return self:goToPage(self.page - 1)
+			elseif offset >= self.visible_dimen.w - third then
+				return self:goToPage(self.page + 1)
+			end
+			return true
+		end
+		return self:chooseItem(item)
+	end
+
+	function CardDropdown:chooseItem(item)
+		if not item or item.enabled == false then
+			return true
+		end
+		if item.back and self.previous then
+			return self:goBack()
+		end
+		if item.sub_items then
+			return self:openSubmenu(item)
 		end
 
-		UIManager:close(self)
+		self:dismiss()
+		if item.callback then
+			return item.callback()
+		end
 		return true
+	end
+
+	-- The list of cards, below the card's title.
+	SimplePageMenu = CardDropdown:extend({
+		active_index = PAGE_DICTIONARY,
+	})
+
+	function SimplePageMenu:init()
+		local parent = self.parent_popup
+		local plugin = parent and parent.plugin
+		self.cards = plugin and plugin:getVisibleCards() or CARD_IDS
+
+		self.items = {}
+		for position = 1, #self.cards do
+			local page_index = self.cards[position]
+			self.items[position] = {
+				text = PAGE_TITLES[page_index],
+				active = page_index == self.active_index,
+				callback = function()
+					return plugin and plugin:switchToPage(page_index) or true
+				end,
+			}
+		end
+		self.close_callback = function(menu)
+			if parent and parent.page_menu == menu then
+				parent.page_menu = nil
+			end
+		end
+
+		CardDropdown.init(self)
 	end
 
 	CarouselRow = InputContainer:extend({

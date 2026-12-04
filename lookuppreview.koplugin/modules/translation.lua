@@ -2,8 +2,6 @@ return function(ctx)
 	setmetatable(ctx, { __index = _G })
 	setfenv(1, ctx)
 
-	local MENU_HORIZONTAL_MARGIN = Screen:scaleBySize(80)
-	local MENU_HEIGHT_RATIO = 0.8
 	local TRANSLATION_RELOAD_DELAY = 0.05
 
 	-- isNetworkUnavailable and onlineLookupError are shared globals defined in
@@ -51,10 +49,6 @@ return function(ctx)
 		UIManager:scheduleIn(TRANSLATION_RELOAD_DELAY, function()
 			plugin:loadTranslation(state)
 		end)
-	end
-
-	local function getMenuDimensions()
-		return Screen:getWidth() - MENU_HORIZONTAL_MARGIN, math.floor(Screen:getHeight() * MENU_HEIGHT_RATIO)
 	end
 
 	-- The text translated is shown below the translation when the setting asks
@@ -124,6 +118,30 @@ return function(ctx)
 		self.language_menu = nil
 	end
 
+	-- A card's menu (the dictionary results, the languages, the articles): a list
+	-- dropping from `anchor`, the button tapped, or in the card without one.
+	-- `items` are the list's own or KOReader Menu's (see CardDropdown).
+	function LookupPreview:showCardMenu(items, anchor)
+		self:closeLanguageMenu()
+		items = CardDropdown.fromMenuItems(items)
+		if #items == 0 then
+			return true
+		end
+
+		self.language_menu = CardDropdown:new({
+			parent_popup = self.current_popup,
+			items = items,
+			anchor_dimen = anchor,
+			close_callback = function(menu, replacement)
+				if self.language_menu == menu then
+					self.language_menu = replacement
+				end
+			end,
+		})
+		UIManager:show(self.language_menu)
+		return true
+	end
+
 	function LookupPreview:getTranslationTargetLang()
 		return getSavedTargetLanguage()
 	end
@@ -150,8 +168,8 @@ return function(ctx)
 			page_type = PAGE_TRANSLATION,
 			title = _("Translate"),
 			subtitle = string.format("%s → %s ▾", source_name, target_name),
-			subtitle_callback = function()
-				return self:showTargetLanguageMenu(state)
+			subtitle_callback = function(anchor)
+				return self:showTargetLanguageMenu(state, anchor)
 			end,
 			subtitle_hint = _("Choose the languages to translate from and into"),
 			html_body = table.concat(parts, "\n"),
@@ -531,12 +549,8 @@ return function(ctx)
 	end
 
 	-- The card's language menu: the target languages, with the source language
-	-- of this lookup first, in a submenu.
-	function LookupPreview:showTargetLanguageMenu(state)
-		local Menu = require("ui/widget/menu")
-		local width, height = getMenuDimensions()
-		self:closeLanguageMenu()
-
+	-- of this lookup first, in a submenu. It drops from `anchor`.
+	function LookupPreview:showTargetLanguageMenu(state, anchor)
 		local source = state and (state.translation_source_choice or state.translation_source_lang) or "auto"
 		local source_label = source == "auto" and _("Detect automatically")
 			or self:getTranslatorLanguageLabel(Translator, source)
@@ -545,6 +559,7 @@ return function(ctx)
 				text = string.format("%s: %s", _("Translate from"), source_label),
 				sub_item_table = self:getSourceLanguageMenuItems(state),
 				separator = true,
+				pinned = true, -- on every page of the target languages
 			},
 		}
 		local target_items = self:getTargetLanguageMenuItems(state)
@@ -552,15 +567,7 @@ return function(ctx)
 			items[#items + 1] = target_items[item_index]
 		end
 
-		self.language_menu = Menu:new({
-			title = _("Translate to"),
-			item_table = items,
-			width = width,
-			height = height,
-		})
-
-		UIManager:show(self.language_menu)
-		return true
+		return self:showCardMenu(items, anchor)
 	end
 
 	function LookupPreview:refreshTranslationWithSource(state, source_lang)

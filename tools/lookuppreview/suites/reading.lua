@@ -21,6 +21,13 @@ which cards are shown and in which order, and keys.
                   a lookup from the book on the card it was closed on
   keys            left and right go to the previous and next card, page turn
                   buttons scroll the card
+  results         the dictionary results drop from the card's subtitle: inside
+                  the card when they fit, across its edge on a compact card,
+                  a page at a time when not even the screen has room; opening
+                  on the page of the result shown; the languages of Translate
+                  (with its source languages in a submenu) and Wikipedia too;
+                  keys (Up, Down, Press, page turns, Left, Right, Back) and a
+                  disabled item
 ]]
 
 local PAGE_DICTIONARY, PAGE_TRANSLATION, PAGE_WIKIPEDIA = 1, 2, 3
@@ -45,6 +52,47 @@ return function(H, ui)
 	local function center()
 		local area = H.popup().visible_dimen
 		return area.x + math.floor(area.w / 2), area.y + math.floor(area.h / 2)
+	end
+
+	local RESULTS_HINT = "Choose which dictionary result to show"
+	local PAGE_MENU_ITEM_HEIGHT = Screen:scaleBySize(34)
+
+	local function manyResults(count, name)
+		local results = {}
+		for index = 1, count do
+			results[index] = { dict = (name or "Dictionary ") .. index, word = "palavra", definition = "Definition " .. index .. "." }
+		end
+		return results
+	end
+
+	-- The active card's area on screen, without its shadow.
+	local function cardBounds()
+		local popup = H.popup()
+		local dimen = popup:getActiveCardDirtyDimen()
+		return { x = dimen.x, y = dimen.y, w = popup.card_width, h = popup.card_container.card_height }
+	end
+
+	-- Taps item `index` of the list, going to its page first.
+	local function tapMenuItem(menu, index)
+		local pinned = #menu.pinned_items
+		local row = index
+		if index > pinned then
+			local paged = index - pinned
+			local page = math.floor((paged - 1) / menu.rows_per_page) + 1
+			menu:goToPage(page)
+			row = pinned + paged - (page - 1) * menu.rows_per_page
+		end
+		local area = menu.visible_dimen
+		H.gesture("tap", area.x + math.floor(area.w / 2), area.y + menu.border_size + math.floor((row - 0.5) * PAGE_MENU_ITEM_HEIGHT))
+	end
+
+	local function activeText(menu)
+		for _, item in ipairs(menu.items) do
+			if item.active then
+				return item.text
+			end
+		end
+		return ""
 	end
 
 	local function cardHeight()
@@ -146,13 +194,47 @@ return function(H, ui)
 	H.step(0.5, function()
 		ui.highlight:translate()
 	end)
+	local main_menu
 	H.step(1, function()
-		plugin:showTargetLanguageMenu(plugin.current_state)
-		local first = plugin.language_menu and plugin.language_menu.item_table[1]
 		local edit_icon = plugin:getPluginIconFile("edit") or ""
 		H.check("the edit button uses the plugin's edit_lookup.svg", edit_icon:find("/icons/edit_lookup.svg", 1, true) ~= nil, edit_icon)
-		H.check("the language menu offers the source language first", first and first.text:find("Translate from", 1, true) == 1 and first.sub_item_table ~= nil, first and first.text)
-		plugin:refreshTranslationWithSource(plugin.current_state, "es")
+		H.tapButton("Choose the languages to translate from and into")
+	end)
+	H.step(0.5, function()
+		main_menu = plugin.language_menu
+		local first = main_menu and main_menu.items and main_menu.items[1]
+		H.check("the language menu drops from the subtitle", main_menu and main_menu.anchor_dimen ~= nil and main_menu.visible_dimen ~= nil)
+		H.check("the language menu offers the source language first", first and first.text:find("Translate from", 1, true) == 1 and first.sub_items ~= nil, first and first.text)
+		H.check("set apart from the target languages", first and first.separator)
+		H.check("and on every page, also the one the list opens on", main_menu and main_menu.pinned_items[1] == first and (main_menu.page_count == 1 or main_menu.page > 1), main_menu and string.format("page %d of %d", main_menu.page, main_menu.page_count))
+		H.check("the target language is marked", main_menu and activeText(main_menu):find("(en", 1, true) ~= nil, main_menu and activeText(main_menu))
+		tapMenuItem(main_menu, 1)
+	end)
+	H.step(0.5, function()
+		local sub = plugin.language_menu
+		H.check("tapping it opens the source languages in its place", sub and sub ~= main_menu and sub.items[1].back, sub and sub.items[1].text)
+		H.check("from the same button", sub and sub.anchor_dimen == main_menu.anchor_dimen)
+		H.check("the ‹ row on every page too", sub and sub.pinned_items[1] == sub.items[1])
+		tapMenuItem(sub, 1)
+	end)
+	H.step(0.5, function()
+		local menu = plugin.language_menu
+		H.check("its ‹ row goes back to the target languages", menu and menu.items[1].sub_items ~= nil, menu and menu.items[1].text)
+		tapMenuItem(menu, 1)
+	end)
+	H.step(0.5, function()
+		local sub = plugin.language_menu
+		local spanish
+		for index, item in ipairs(sub and sub.items or {}) do
+			if item.text:find("(es)", 1, true) then
+				spanish = index
+			end
+		end
+		H.check("Spanish is offered", spanish ~= nil)
+		tapMenuItem(sub, spanish)
+	end)
+	H.step(0.5, function()
+		H.check("choosing one closes the list", plugin.language_menu == nil)
 	end)
 	H.step(1, function()
 		H.check("choosing one translates from it", H.calls.last_source == "es", H.calls.last_source)
@@ -331,6 +413,214 @@ return function(H, ui)
 		end)
 		H.step(0.5, function()
 			H.check("and back", H.activePage() == 1, H.activePage())
+			H.closeCarousel()
+
+			-- ---- results: the list that drops from the subtitle --------------
+			ui.dictionary:showDict("palavra", manyResults(2))
+		end)
+		H.step(1, function()
+			H.check("the card is compact", cardHeight() == compact, cardHeight())
+			H.tapButton(RESULTS_HINT)
+		end)
+		local subtitle_dimen
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			local subtitle = H.findButton(RESULTS_HINT)
+			subtitle_dimen = subtitle and subtitle.dimen
+			H.check("tapping the subtitle drops the list of results from it", menu ~= nil and menu.items ~= nil and #menu.items == 2, menu and menu.items and #menu.items)
+			H.check("not KOReader's menu", menu and menu.item_table == nil)
+			H.check("the result shown is marked", menu and menu.items[1].active and not menu.items[2].active)
+			local area = menu and menu.visible_dimen
+			H.check("on the subtitle's left, below it", area and subtitle_dimen and math.abs(area.x - subtitle_dimen.x) <= 2 and area.y >= subtitle_dimen.y + subtitle_dimen.h, area and subtitle_dimen and string.format("%d,%d vs %d,%d", area.x, area.y, subtitle_dimen.x, subtitle_dimen.y))
+			local card = cardBounds()
+			H.check("inside the card, when it fits there", area and area.y + area.h <= card.y + card.h, area and string.format("%d > %d", area.y + area.h, card.y + card.h))
+			H.check("with no pages", menu and menu.page_count == 1, menu and menu.page_count)
+			-- A real tap on the second result.
+			H.gesture("tap", area.x + math.floor(area.w / 2), area.y + menu.border_size + math.floor(PAGE_MENU_ITEM_HEIGHT * 1.5))
+		end)
+		H.step(0.5, function()
+			H.check("tapping a result shows it", plugin.current_state.dictionary_index == 2, plugin.current_state.dictionary_index)
+			H.check("and closes the list", plugin.language_menu == nil)
+			H.closeCarousel()
+			ui.dictionary:showDict("palavra", manyResults(30))
+		end)
+		H.step(1, function()
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			local area = menu and menu.visible_dimen
+			local card = cardBounds()
+			H.check("many results cross the edge of a compact card", area and (area.y + area.h > card.y + card.h or area.y < card.y), area and string.format("%d+%d, card %d+%d", area.y, area.h, card.y, card.h))
+			H.check("staying inside the screen", area and area.y >= 0 and area.y + area.h <= Screen:getHeight(), area and string.format("%d+%d", area.y, area.h))
+			H.check("taking at most 60% of its height", area and area.h <= math.floor(Screen:getHeight() * 0.6), area and area.h)
+			H.check("a page at a time", menu and menu.page_count > 1 and menu.page == 1, menu and (menu.page_count .. " pages"))
+			H.check("as wide as the card at most", area and area.w <= H.popup().card_width, area and area.w)
+			menu:dismiss()
+			H.closeCarousel()
+			ui.dictionary:showDict("palavra", manyResults(3, string.rep("Very long dictionary name ", 6)))
+		end)
+		H.step(1, function()
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			local area = plugin.language_menu and plugin.language_menu.visible_dimen
+			local card = cardBounds()
+			local left = area and area.x - card.x
+			local right = area and (card.x + card.w) - (area.x + area.w)
+			H.check("long items keep the list off the card's sides", area and left >= 10 and right >= 10, area and string.format("left %d, right %d", left, right))
+			H.check("as far from either side", area and math.abs(left - right) <= 2, area and string.format("left %d, right %d", left, right))
+			plugin.language_menu:dismiss()
+			H.closeCarousel()
+			ui.dictionary:showDict("palavra", manyResults(30))
+		end)
+		H.step(1, function()
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			local area = plugin.language_menu.visible_dimen
+			-- The right third of the pager's row turns the page.
+			H.gesture("tap", area.x + area.w - 5, area.y + area.h - math.floor(PAGE_MENU_ITEM_HEIGHT / 2))
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			H.check("the pager's › shows the next page", menu and menu.page == 2, menu and menu.page)
+			H.gesture("tap", menu.visible_dimen.x + 5, menu.visible_dimen.y + menu.visible_dimen.h - math.floor(PAGE_MENU_ITEM_HEIGHT / 2))
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			H.check("and ‹ the previous one", menu and menu.page == 1, menu and menu.page)
+			menu:dismiss()
+			plugin:switchDictionaryResult(25)
+		end)
+		H.step(0.5, function()
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			local expected = menu and (math.floor(24 / menu.rows_per_page) + 1)
+			H.check("it opens on the page of the result shown", menu and menu.page == expected, menu and string.format("%d (expected %d)", menu.page, expected))
+			-- A tap outside closes it, and nothing else.
+			H.gesture("tap", 2, 2)
+		end)
+		H.step(0.5, function()
+			H.check("a tap outside closes it", plugin.language_menu == nil)
+			H.check("leaving the card open", H.popup() ~= nil)
+			H.closeCarousel()
+			H.lookUpWord("casa")
+		end)
+		H.step(2, function()
+			plugin:switchToPage(PAGE_WIKIPEDIA)
+		end)
+		H.step(1, function()
+			H.tapButton("Choose the Wikipedia language")
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			local button = H.findButton("Choose the Wikipedia language")
+			local area = menu and menu.visible_dimen
+			H.check("the Wikipedia language drops from its button", menu and menu.items and area and button and area.y + area.h <= button.dimen.y, area and button and string.format("%d+%d vs %d", area.y, area.h, button.dimen.y))
+			H.check("marking the language used", menu and activeText(menu):find("(en)", 1, true) ~= nil, menu and activeText(menu))
+			menu:dismiss()
+			H.closeCarousel()
+
+			-- ---- keys in the lists -------------------------------------------
+			ui.dictionary:showDict("palavra", manyResults(30))
+		end)
+		H.step(1, function()
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			H.check("with touch, no selection is shown until a key", menu and not menu.show_focus)
+			H.key("Down")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("the first key shows the selection, on the result shown", menu and menu.show_focus and menu.focus == 1, menu and tostring(menu.focus))
+			H.key("Down")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("Down moves it", menu and menu.focus == 2, menu and tostring(menu.focus))
+			H.key("Up")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("Up moves it back", menu and menu.focus == 1, menu and tostring(menu.focus))
+			H.key("Up")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("and stays on the first item of the first page", menu and menu.focus == 1 and menu.page == 1, menu and string.format("%d on page %d", menu.focus, menu.page))
+			H.key("RPgFwd")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("a page turn button shows the next page", menu and menu.page == 2 and menu.focus == 1, menu and string.format("%d on page %d", menu.focus, menu.page))
+			H.key("Right")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("and so does Right", menu and menu.page == 3, menu and menu.page)
+			H.key("Left")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("Left the previous one", menu and menu.page == 2, menu and menu.page)
+			H.key("Up")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("Up from the top of a page goes on to the bottom of the previous one", menu and menu.page == 1 and menu.focus == menu.rows_per_page, menu and string.format("%d on page %d", menu.focus, menu.page))
+			H.key("Down")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("and Down from the bottom to the top of the next one", menu and menu.page == 2 and menu.focus == 1, menu and string.format("%d on page %d", menu.focus, menu.page))
+			H.key("Press")
+		end)
+		H.step(0.5, function()
+			H.check("Press chooses the item selected", plugin.current_state.dictionary_index > 1 and plugin.language_menu == nil, plugin.current_state.dictionary_index)
+			H.tapButton(RESULTS_HINT)
+		end)
+		H.step(0.5, function()
+			H.key("Back")
+		end)
+		H.step(0.3, function()
+			H.check("Back closes the list", plugin.language_menu == nil)
+			H.check("leaving the card open", H.popup() ~= nil)
+
+			-- ---- a disabled item (enabled_func) ------------------------------
+			plugin.dropdown_choice = nil
+			plugin:showCardMenu({
+				{ text = "Disabled", enabled_func = function() return false end, callback = function() plugin.dropdown_choice = "disabled" end },
+				{ text = "Enabled", enabled_func = function() return true end, callback = function() plugin.dropdown_choice = "enabled" end },
+			})
+		end)
+		H.step(0.5, function()
+			local menu = plugin.language_menu
+			H.check("enabled_func returning false disables the item", menu and menu.items[1].enabled == false, menu and tostring(menu.items[1].enabled))
+			H.check("and only that one", menu and menu.items[2].enabled ~= false)
+			tapMenuItem(menu, 1)
+		end)
+		H.step(0.3, function()
+			H.check("tapping a disabled item does nothing", plugin.dropdown_choice == nil and plugin.language_menu ~= nil, plugin.dropdown_choice)
+			H.key("Down")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("the selection skips it", menu and menu.focus == 2, menu and tostring(menu.focus))
+			H.key("Up")
+		end)
+		H.step(0.3, function()
+			local menu = plugin.language_menu
+			H.check("also going up", menu and menu.focus == 2, menu and tostring(menu.focus))
+			H.key("Press")
+		end)
+		H.step(0.3, function()
+			H.check("Press chooses the one that can be chosen", plugin.dropdown_choice == "enabled", plugin.dropdown_choice)
+			plugin.dropdown_choice = nil
 			H.closeCarousel()
 			H.finish()
 		end)

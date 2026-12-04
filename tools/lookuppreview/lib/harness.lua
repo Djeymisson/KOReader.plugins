@@ -68,9 +68,15 @@ end
 
 --- Runs `fn` `delay` seconds after the previous step. An error in a step is
 -- reported as a failed check and does not stop the ones after it.
+-- H.clock is when each step is due, counted from the first one registered,
+-- so that a step registered inside another (at run time) is not due later
+-- than that: scheduling it H.clock seconds from then would count the time
+-- already run twice.
 function H.step(delay, fn)
+	local time = require("ui/time")
+	H.start_time = H.start_time or time.now()
 	H.clock = H.clock + delay
-	UIManager:scheduleIn(H.clock, function()
+	UIManager:scheduleIn(math.max(0, H.clock - time.to_s(time.since(H.start_time))), function()
 		local ok, err = pcall(fn)
 		if not ok then
 			H.check("no error in step", false, err)

@@ -158,8 +158,11 @@ TRANSLATION_BUTTON_GAP = scaleBySize(4)
 
 PAGE_MENU_WIDTH = scaleBySize(220)
 PAGE_MENU_ITEM_HEIGHT = scaleBySize(34)
-PAGE_MENU_GAP = scaleBySize(8)
 PAGE_MENU_PADDING_H = scaleBySize(12)
+-- The most of the screen's height a list dropping from a card takes.
+DROPDOWN_MAX_HEIGHT_RATIO = 0.6
+-- Between a list and the button it drops from.
+DROPDOWN_GAP = scaleBySize(2)
 
 SCROLL_BAR_WIDTH = scaleBySize(6)
 TEXT_SCROLL_SPAN = scaleBySize(8)

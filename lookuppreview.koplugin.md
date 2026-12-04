@@ -1,4 +1,4 @@
-# Lookup Preview ![Version](https://img.shields.io/badge/version-v1.7.2-blue)
+# Lookup Preview ![Version](https://img.shields.io/badge/version-v1.7.3-blue)
 
 **Lookup Preview** is a KOReader reader plugin that changes the lookup flow for selected text. Instead of opening each native lookup window immediately, it first shows a compact floating carousel with preview cards for **Dictionary**, **Translate**, and **Wikipedia**.
 
@@ -181,7 +181,7 @@ Each card can be in one of these states: not looked up yet, loading, showing its
 - Displays the dictionary definition inside a scrollable preview area.
 - Supports multiple dictionary results.
 - Shows the current dictionary result count in regular text between the Previous and Next footer arrows when more than one result is available, without dividers inside that navigation group. Highlight comes before the navigation group, followed by Search and the buttons that open the full dictionary (see below).
-- Makes the subtitle clickable to open the dictionary result list.
+- Makes the subtitle clickable to open the dictionary result list. Like every list of the cards (the cards, the results, the languages, the articles), it drops from the button tapped, in the card's own style, with the item shown marked: inside the card when it fits there, keeping off the card's sides as far as its text; otherwise (a compact card, a long list) across the card's edge, below the button or above it, wherever the screen has room. It takes at most 60% of the screen's height; longer lists are shown a page at a time, with the card footer's chevrons and `n / m` at their foot, opening on the page of the item shown. With keys, Up and Down move the selection (going on to the next or previous page at a page's edge, and skipping items that cannot be chosen), Press chooses it, Left, Right and the page turn buttons change pages, and Back closes the list; on a touch device the selection is shown from the first key.
 - Lists dictionary results as:
 
 ```text
@@ -203,11 +203,11 @@ found word · dictionary name
 - Uses KOReader's configured translator backend.
 - Shows the source and target language pair in the card subtitle.
 - Makes the subtitle clickable:
-  - tap `Source → Target ▾` to open the target language menu;
+  - tap `Source → Target ▾` to open the target language menu, a list dropping from the subtitle;
   - selecting a new language saves the target language and refreshes the translation.
 - Has its target language in the plugin settings too, under **Content → Translate**, as the Wikipedia card has its language under **Content → Wikipedia**.
 - Supports optional source text display below the translation.
-- Lets you choose the language to translate from, for this lookup: the card's language menu (tap the subtitle) starts with **Translate from**, which lists KOReader's setting (automatic detection by default), automatic detection, and the common languages. KOReader's own setting is not changed.
+- Lets you choose the language to translate from, for this lookup: the card's language menu (tap the subtitle) starts with **Translate from ›**, kept at the top of every page of the target languages, which opens in its place (under a `‹` row going back) and lists KOReader's setting (automatic detection by default), automatic detection, and the common languages. KOReader's own setting is not changed.
 - Offers a sentence button (`translate_sentence.svg`), which translates the whole sentence around the selected text and shows it below the translation; while it does, the button shows `translate_selection.svg`, and tapping it goes back to the selection. It is offered in reflowable books, for the lookup that opened the carousel (a lookup made inside it has no place in the book), and only when the sentence is more than the selection: a selection that is already the sentence, but for its punctuation, spaces or case, gets no sentence button. The sentence ends at `.`, `!`, `?`, `…` and their CJK forms, so an abbreviation such as "Mr." can cut it short.
 - Provides compact action buttons:
   - **Copy**: copies the main translation to the clipboard;
@@ -222,6 +222,7 @@ found word · dictionary name
 - Supports multiple article results.
 - Shows the current article result count in regular text between the Previous and Next footer arrows, without dividers inside that navigation group.
 - Makes the subtitle clickable to open the article result list.
+- Opens the language list from the footer's language button, as a list dropping from it (upwards, since it is at the card's foot).
 - Provides a visible language button even while loading or when no article is found, so the user can quickly retry with another language.
 - Keeps the Language button first on the left in the Wikipedia footer, including while waiting for manual loading and while showing loading feedback.
 - Provides compact action buttons:

@@ -403,6 +403,7 @@ return function(ctx)
 		return dict_name
 	end
 
+	-- The dictionary results, for the list that drops from the card's subtitle.
 	function LookupPreview:getDictionaryMenuItems(state)
 		local items = {}
 		local preview_results = state and state.preview_results or {}
@@ -412,26 +413,12 @@ return function(ctx)
 			local result = entry and entry.result or {}
 			local dict_name = getDictionaryName(result, index)
 			local found_word = getFoundWord(self, state, result)
-			local item_text = found_word ~= "" and string.format("%s · %s", found_word, dict_name) or dict_name
 
 			items[#items + 1] = {
-				text = item_text,
-				radio = true,
-				checked_func = function()
-					return (state and (state.dictionary_index or 1) or active_index) == index
-				end,
+				text = found_word ~= "" and string.format("%s · %s", found_word, dict_name) or dict_name,
+				active = index == active_index,
 				callback = function()
-					self:closeLanguageMenu()
 					return self:switchDictionaryResult(index)
-				end,
-			}
-		end
-
-		if #items == 0 then
-			items[1] = {
-				text = _("No definition found."),
-				enabled_func = function()
-					return false
 				end,
 			}
 		end
@@ -439,19 +426,9 @@ return function(ctx)
 		return items
 	end
 
-	function LookupPreview:showDictionaryMenu(state)
-		local Menu = require("ui/widget/menu")
-		self:closeLanguageMenu()
-
-		self.language_menu = Menu:new({
-			title = _("Dictionary"),
-			item_table = self:getDictionaryMenuItems(state),
-			width = Screen:getWidth() - Screen:scaleBySize(80),
-			height = math.floor(Screen:getHeight() * 0.8),
-		})
-
-		UIManager:show(self.language_menu)
-		return true
+	-- `anchor` is the subtitle's area: the list drops from it.
+	function LookupPreview:showDictionaryMenu(state, anchor)
+		return self:showCardMenu(self:getDictionaryMenuItems(state), anchor)
 	end
 
 	function LookupPreview:openOriginalDictionaryFromState(state)

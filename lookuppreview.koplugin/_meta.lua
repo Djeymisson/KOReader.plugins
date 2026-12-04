@@ -5,5 +5,5 @@ return {
 	description = _(
 		[[Shows a floating carousel for selected text with dictionary, translation, and Wikipedia previews.]]
 	),
-	version = "v1.7.2",
+	version = "v1.7.3",
 }
