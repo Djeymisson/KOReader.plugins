@@ -148,7 +148,7 @@ return function(ctx)
 
 		if state and not skip_clear then
 			self.selection_snapshot = nil
-			self:clearOriginalHighlight(state.dict_self)
+			self:clearOriginalHighlight(state.dict_self, state.highlight_self)
 			self:clearSelection()
 			if state.dict_close_callback then
 				pcall(state.dict_close_callback)
@@ -320,6 +320,10 @@ return function(ctx)
 			boxes = boxes,
 			link = link,
 			dict_close_callback = dict_close_callback,
+			-- The book's selection: lookups made inside the carousel pass it to
+			-- KOReader's dictionary, so closing still clears it (see
+			-- clearOriginalHighlight).
+			highlight_self = dict_self and dict_self.highlight,
 			search_text = search_text,
 			translation_source_text = search_text,
 			selection_bounds = getSelectionBounds(boxes),

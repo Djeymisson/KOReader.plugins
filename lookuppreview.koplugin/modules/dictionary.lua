@@ -167,7 +167,7 @@ return function(ctx)
 		self:closeCurrentPopup(true)
 		self.current_state = nil
 		self.selection_snapshot = nil
-		self:clearOriginalHighlight(state and state.dict_self)
+		self:clearOriginalHighlight(state and state.dict_self, state and state.highlight_self)
 		self:clearSelection()
 		if state and state.dict_close_callback then
 			pcall(state.dict_close_callback)

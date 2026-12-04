@@ -1339,8 +1339,12 @@ return function(ctx)
 		end
 	end
 
-	function LookupPreview:clearOriginalHighlight(dict_self)
-		local highlight = dict_self and dict_self.highlight
+	-- Clears the text selected in the book. A lookup made inside the carousel
+	-- goes through ReaderDictionary:onLookupWord, which replaces the
+	-- dictionary's highlight with the one it is given, so `highlight_self`
+	-- (the book's highlight, kept by the carousel's states) is the fallback.
+	function LookupPreview:clearOriginalHighlight(dict_self, highlight_self)
+		local highlight = (dict_self and dict_self.highlight) or highlight_self
 		if not highlight then
 			return
 		end
@@ -1357,7 +1361,9 @@ return function(ctx)
 				highlight:clear()
 			end)
 		end
-		dict_self.highlight = nil
+		if dict_self then
+			dict_self.highlight = nil
+		end
 	end
 
 	function LookupPreview:clearSelection()

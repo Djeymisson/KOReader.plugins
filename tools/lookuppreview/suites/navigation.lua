@@ -14,7 +14,8 @@ Lookups made inside the carousel, and going back, with real gestures.
                   same card, or in the dictionary from the Translate card
   edit            the header's edit button asks for another text, starting from
                   the one shown, and looks it up on the same card
-  close           closing the carousel from a nested lookup closes it all
+  close           closing the carousel from a nested lookup closes it all and
+                  clears the text selected in the book
 ]]
 
 local PAGE_DICTIONARY, PAGE_TRANSLATION = 1, 2
@@ -240,6 +241,11 @@ return function(H, ui)
 	H.step(0.5, function()
 		H.check("closing from a nested lookup closes the carousel", H.popup() == nil and plugin.current_state == nil)
 		H.check("and leaves no dictionary lookup caught", #(plugin.dictionary_captures or {}) == 0)
+		-- The lookups made inside the carousel replaced the dictionary's
+		-- highlight; the book's selection is cleared all the same, or the
+		-- next tap on the book would look the word up again.
+		local highlight = ui.highlight
+		H.check("and clears the book's selection", highlight.selected_text == nil and highlight.hold_pos == nil, tostring(highlight.selected_text and highlight.selected_text.text))
 	end)
 
 	H.finish()

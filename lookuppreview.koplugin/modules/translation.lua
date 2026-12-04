@@ -70,7 +70,7 @@ return function(ctx)
 
 	local function cleanupSelectionAfterNativeTranslation(plugin, state)
 		plugin.selection_snapshot = nil
-		plugin:clearOriginalHighlight(state.dict_self)
+		plugin:clearOriginalHighlight(state.dict_self, state.highlight_self)
 		plugin:clearSelection()
 		if state.dict_close_callback then
 			pcall(state.dict_close_callback)

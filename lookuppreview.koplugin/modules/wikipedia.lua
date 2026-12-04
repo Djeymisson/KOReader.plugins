@@ -404,7 +404,7 @@ return function(ctx)
 		UIManager:scheduleIn(0.05, function()
 			if cleanup_state then
 				self.selection_snapshot = nil
-				self:clearOriginalHighlight(cleanup_state.dict_self)
+				self:clearOriginalHighlight(cleanup_state.dict_self, cleanup_state.highlight_self)
 				self:clearSelection()
 				if cleanup_state.dict_close_callback then
 					pcall(cleanup_state.dict_close_callback)
