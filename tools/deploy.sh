@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Copies one plugin to a KOReader device over SSH (scp), replacing the copy
 # that is already there. Only the files the plugin needs are sent: hidden
-# files, documentation and editor leftovers are left out.
+# files, documentation and editor leftovers are left out. The installed copy is
+# only replaced after the new one has fully arrived on the device.
 #
 #   tools/deploy.sh IP [PLUGIN]
 #
@@ -74,10 +75,35 @@ echo "Sending $PLUGIN ($COUNT files) to $SSH_USER@$HOST:$REMOTE_DIR/"
 
 # One shared connection, so a password is asked at most once
 SSH_OPTS=(-p "$SSH_PORT" -o ControlMaster=auto -o ControlPath="$SOCKET" -o ControlPersist=60)
-ssh "${SSH_OPTS[@]}" "$SSH_USER@$HOST" \
-	"mkdir -p '$REMOTE_DIR' && rm -rf '$REMOTE_DIR/$PLUGIN'"
-# -O: legacy scp protocol; KOReader's SSH server has no SFTP subsystem
-scp -O -r -q -P "$SSH_PORT" -o ControlPath="$SOCKET" \
-	"$STAGE/$PLUGIN" "$SSH_USER@$HOST:$REMOTE_DIR/"
+REMOTE=$SSH_USER@$HOST
+UPLOAD=".$PLUGIN.upload"   # sent here first; the installed copy is only replaced once it all arrived
+
+# Copy the staged folder under the upload name
+mv "$STAGE/$PLUGIN" "$STAGE/$UPLOAD"
+ssh "${SSH_OPTS[@]}" "$REMOTE" "mkdir -p '$REMOTE_DIR' && rm -rf '$REMOTE_DIR/$UPLOAD'"
+
+# If scp fails, stream a tar archive instead, which only needs `tar` on the
+# device (BusyBox has it).
+if ! scp -r -q -P "$SSH_PORT" -o ControlPath="$SOCKET" \
+	"$STAGE/$UPLOAD" "$REMOTE:$REMOTE_DIR/"; then
+	echo "scp failed; sending through ssh + tar instead." >&2
+	ssh "${SSH_OPTS[@]}" "$REMOTE" "rm -rf '$REMOTE_DIR/$UPLOAD'"
+	tar -C "$STAGE" -cf - "$UPLOAD" |
+		ssh "${SSH_OPTS[@]}" "$REMOTE" "cd '$REMOTE_DIR' && tar -xf -"
+fi
+
+# Check that every file arrived, then swap it in for the installed copy
+ssh "${SSH_OPTS[@]}" "$REMOTE" "
+	set -e
+	cd '$REMOTE_DIR'
+	n=\$(find '$UPLOAD' -type f | wc -l)
+	if [ \"\$n\" -ne $COUNT ]; then
+		echo \"Only \$n of $COUNT files arrived; the installed plugin was left as it was.\" >&2
+		rm -rf '$UPLOAD'
+		exit 1
+	fi
+	rm -rf '$PLUGIN'
+	mv '$UPLOAD' '$PLUGIN'
+"
 
 echo "Done. Restart KOReader to load $PLUGIN."
